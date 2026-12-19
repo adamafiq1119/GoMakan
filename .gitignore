@@ -1,0 +1,9 @@
+# temporary / editor files
+*.tmp
+*.bak
+*.log
+.vscode/
+.idea/
+~$*
+Thumbs.db
+desktop.ini
