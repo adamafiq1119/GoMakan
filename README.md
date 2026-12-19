@@ -20,10 +20,11 @@ It demonstrates horizontal, derived, vertical and hybrid fragmentation; synchron
 2. [Installation](#2-installation)
 3. [Check the installation](#3-check-the-installation)
 4. [Run the automated tests](#4-run-the-automated-tests)
-5. [Troubleshooting](#5-troubleshooting)
-6. [Project structure](#6-project-structure)
-7. [Working as a team](#7-working-as-a-team)
-8. [Rubric checklist](#8-rubric-checklist)
+5. [Web interface (PHP + Laragon)](#5-web-interface-php--laragon)
+6. [Troubleshooting](#6-troubleshooting)
+7. [Project structure](#7-project-structure)
+8. [Working as a team](#8-working-as-a-team)
+9. [Rubric checklist](#9-rubric-checklist)
 
 ---
 
@@ -122,7 +123,50 @@ A step-by-step **presentation demo** (fragmentation, transparency, replication, 
 
 ---
 
-## 5. Troubleshooting
+## 5. Web interface (PHP + Laragon)
+
+The `web/` folder is a small PHP website on top of the same databases. Use it in the presentation to show the distributed design working in a real app.
+
+| Page | What it shows |
+|---|---|
+| **Dashboard** | Figures from each site side by side, the latest jobs from both regions, replica health |
+| **Order food** | Act as a customer, browse restaurants by region, order, cancel. The message says which site stored the order |
+| **Book a ride** | Fare quote from the region's replicated fare rate, then booking. Rides are stored at the pickup site |
+| **Driver jobs** | Act as a driver: the profile joins HQ and site fragments; go online, accept a job (row lock), move it to delivered or completed. Payment is then recorded at HQ |
+| **Fragmentation** | Each table's Site A and Site B fragments, their predicates, the allocation catalogue, and buttons that try to insert a row at the wrong site (rolled back) |
+| **Transparency** | Global queries that never name a site, and a "where is this record stored?" lookup |
+| **Replication** | Change a promo at HQ and watch both copies follow; damage a replica, see it detected, then resync |
+| **Procedures, views & triggers** | Lists every procedure, function, view and trigger in the `grab_*` databases and runs them with a form. Each member's work appears here automatically once loaded |
+
+### Setup
+1. Install **Laragon** (https://laragon.org/download/). The *Full* edition includes Apache, PHP 8 and MySQL 8.
+2. Make sure the databases exist: run `grab_full_script.sql` as in [Step 3](#step-3-create-the-databases).
+3. **Use only one MySQL.** The MySQL80 service and Laragon's own MySQL both use port 3306.
+   - If you installed MySQL80 (section 2), keep it and **don't start MySQL in Laragon**: only Apache is needed.
+   - Or use Laragon's MySQL: stop the MySQL80 service in `services.msc`, click **Start All** in Laragon, then load `grab_full_script.sql` into Laragon's MySQL. Its root password is empty by default.
+4. Enter your MySQL password: in `web\`, copy **`config.local.sample.php`** to **`config.local.php`** and set `db_pass`.
+   This file is in `.gitignore`, so your password is never pushed to GitHub. If root has no password, you can skip this step.
+5. Put the site where Laragon can see it. Either copy the `web` folder to `C:\laragon\www\gomakan`, or link it so your edits show up straight away (run in PowerShell, changing the first path to your project folder):
+   ```powershell
+   New-Item -ItemType Junction -Path C:\laragon\www\gomakan -Target "C:\path\to\GoMakan\web"
+   ```
+6. In Laragon, click **Start All** (or just Apache), then **Menu → Apache → Reload**.
+7. Open **http://gomakan.test**. If that address does not work, use **http://localhost/gomakan/**.
+
+> If the site says it cannot reach the database, the page shows the reason. Usually the password in `config.local.php` is wrong, or MySQL is not running.
+
+### Demo walk-through (about 3 minutes)
+1. **Order food** → act as *Muhammad Haziq* → order from *Pizza Kampus Parit Raja* with promo `MAKANJIMAT`. The message shows the order stored at Site A and its payment at HQ.
+2. **Driver jobs** → act as *Rahim bin Osman* (Johor) → accept the new order → click through to *Delivered*.
+3. **Book a ride** → try Petaling Jaya → Parit Raja: refused, because a ride must stay in one region.
+4. **Replication** → change a promo at HQ → both site copies update. Click **Damage Site B** → status shows OUT OF SYNC → **Resync Site B** → back IN SYNC.
+5. **Fragmentation** → **Insert a KLV zone into Site A** → rejected by `ck_zone_fragment`.
+
+To reset all the data after a demo, run `grab_full_script.sql` again.
+
+---
+
+## 6. Troubleshooting
 
 | Problem | Fix |
 |---|---|
@@ -137,7 +181,7 @@ A step-by-step **presentation demo** (fragmentation, transparency, replication, 
 
 ---
 
-## 6. Project structure
+## 7. Project structure
 
 ```
 GoMakan/
@@ -150,6 +194,11 @@ GoMakan/
 │   └── 04_sample_data.sql          sample data for both regions + HQ payments
 ├── tests/
 │   └── test_distributed.sql        51 automated PASS/FAIL tests
+├── web/                            PHP web interface (section 5)
+│   ├── index.php … procedures.php  one file per page
+│   ├── lib/                        database helpers, layout, business logic
+│   ├── assets/style.css
+│   └── config.local.sample.php     copy to config.local.php for your password
 └── docs/
     └── 01_distributed_design.md    ERD, fragmentation + justification, allocation,
                                     replication, transparency, presentation demo
@@ -157,7 +206,7 @@ GoMakan/
 
 ---
 
-## 7. Working as a team
+## 8. Working as a team
 
 ### Daily routine
 ```powershell
@@ -190,7 +239,7 @@ git push
 
 ---
 
-## 8. Rubric checklist
+## 9. Rubric checklist
 
 Each member: 2 decision-making queries, 2 stored procedures, 2 triggers, 2 cursor-based report procedures.
 
@@ -198,6 +247,7 @@ Each member: 2 decision-making queries, 2 stored procedures, 2 triggers, 2 curso
 - [x] DDL for sites A/B/C with constraints, checks, defaults, replication/placement scripts → files 01–03
 - [x] Distributed data population following the fragmentation rules → file 04
 - [x] Automated tests for fragmentation, transparency and replication → `tests/test_distributed.sql`
+- [x] Web interface for the live demo, which runs each member's procedures and views → `web/` (section 5)
 - [ ] Decision-making queries: 2 per member, multi-table + aggregates + views, strategic/tactical/operational
 - [ ] Stored procedures: 2 per member, with parameters, validation and error handling (`SIGNAL`)
 - [ ] Triggers: 2 per member, enforcing business rules

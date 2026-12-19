@@ -7,3 +7,6 @@
 ~$*
 Thumbs.db
 desktop.ini
+
+# local web settings (contains your MySQL password)
+web/config.local.php
